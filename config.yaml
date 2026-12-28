@@ -1,0 +1,108 @@
+# Talking-Agents configuration.
+# Every value can be overridden from the CLI (see `python main.py run --help`)
+# and a few common ones from .env (MIN_SESSION_DURATION, TOTAL_DURATION, GAP_MIN, ...).
+
+session:
+  # Durations accept seconds or 45s / 20m / 2h / 1h30m.
+  min_session_s: 10m            # MIN_SESSION_DURATION: each session lasts a random time between min..max
+  max_session_s: 15m            # MAX_SESSION_DURATION
+  total_duration_s: 2h          # TOTAL_DURATION: whole run budget -> as many sessions as fit (0 = until Stop)
+  max_sessions: 0               # MAX_SESSIONS: optional cap on the number of sessions (0 = no cap)
+  gap_min_s: 30s                # GAP_MIN: idle gap between recordings, random between min..max
+  gap_max_s: 2m                 # GAP_MAX
+  overhead_estimate_s: 60       # per-session time outside the conversation (connect, record, upload)
+  record_delay_after_join_s: 10 # start recording only this long after BOTH participants are in the call
+  presence_name_fallback_s: 60  # if participant names aren't found on screen, trust WebRTC after this long
+  wrap_up_s: 20                 # after the session length: let agents say goodbye for up to this long
+  record: true                  # use Zencastr's built-in Record / Stop buttons
+  random_personas: true         # pick 2 random personas from the built-in catalog every session
+  use_builtin_topics: true      # add the ~120 built-in topics to the list below
+  topics: [street food disasters, road trips, Bollywood vs South films, weird bosses, AI taking over jobs, monsoon memories, dating apps, shaadi drama]
+  voices:                       # gender-matched Gemini voices for random personas
+    m: [Puck, Charon, Fenrir, Orus]
+    f: [Aoede, Kore, Leda, Zephyr]
+
+keys:
+  cooldown_s: 900               # a key that hit a per-minute limit rests this long; daily limits wait for the reset
+  state_file: .state/keys.json  # remembers exhausted keys across restarts (hashed ids, never the keys)
+
+silence:
+  step_s: 8                     # 8 s -> follow-up, 16 s -> topic switch, 24 s -> reconnect
+  energy_threshold: 0.01        # RMS (0..1) above which agent audio counts as speech
+
+gemini:
+  model: gemini-live-1          # free-tier Live model (check https://ai.google.dev/gemini-api/docs/rate-limits)
+  api_version: v1beta           # google-genai >= 3 defaults to v1; Live needs v1beta
+  language_code: null           # e.g. "hi-IN"; leave null if the model rejects it
+  half_duplex: true             # don't feed an agent the call audio while it is speaking (anti-echo)
+  half_duplex_tail_s: 0.4
+  context_compression: true     # lifts the 15-min audio session limit
+  backoff_base_s: 2
+  backoff_max_s: 120
+  max_connect_attempts: 8       # per (re)connect cycle before giving up on that cycle
+
+agents:
+  agent_a:
+    name: Kabir
+    voice: Puck
+    profile_dir: profiles/agent_a
+  agent_b:
+    name: Naina
+    voice: Aoede
+    profile_dir: profiles/agent_b
+
+ports:
+  dashboard: 8000               # http://localhost:8000
+  bridge: 8765                  # local WebSocket audio bridge (browser <-> Python)
+
+browser:
+  channel: chrome               # real Google Chrome; use "chromium" only for local self-tests
+  headless: false
+  mute_browser_audio: true      # Chrome itself stays silent; listen via the dashboard monitor
+  window_width: 720
+  window_height: 820
+  setup_url: https://zencastr.com/login
+  join_timeout_s: 90
+  display_names: {agent_a: Kabir, agent_b: Naina}
+  watchdog_interval_s: 3
+  ice_failure_grace_s: 12       # rejoin after ICE stays failed/disconnected this long
+  bridge_lost_grace_s: 60       # rejoin if the page's bridge socket is gone this long
+
+# Zencastr UI selectors (Playwright syntax). Zencastr changes its UI from time
+# to time: if a click is not found, open the window, inspect the button and
+# add its selector here. Lists are tried in order.
+zencastr:
+  name_input:
+    - "input[placeholder*='name' i]"
+    - "input[name*='name' i]"
+  pre_join_buttons:
+    - "role=button[name=/^(join|join studio|join now|enter studio|join call|continue|got it|ok)$/i]"
+  camera_off_buttons:
+    - "role=button[name=/(turn off|disable|stop) (camera|video)/i]"
+  in_room:
+    - "role=button[name=/leave/i]"
+    - "role=button[name=/(start )?record/i]"
+    - "role=button[name=/end (call|session)/i]"
+  record_start:
+    - "role=button[name=/^(start )?record(ing)?$/i]"
+    - "[data-testid*='record' i]"
+  record_start_confirm:
+    - "role=button[name=/^(start|start recording|record|yes|continue)$/i]"
+  record_stop:
+    - "role=button[name=/stop( recording)?/i]"
+  record_stop_confirm:
+    - "role=dialog >> role=button[name=/stop( recording)?|yes|confirm|end/i]"
+  recording_active:
+    - "role=button[name=/stop( recording)?/i]"
+  upload_in_progress:
+    - "text=/upload(ing)?\\s*\\d+\\s*%/i"
+    - "text=/(uploading|syncing|processing|finishing up)/i"
+  upload_timeout_s: 900
+  leave_buttons:
+    - "role=button[name=/^(leave|leave studio|leave call|end call)$/i]"
+  leave_confirm:
+    - "role=dialog >> role=button[name=/leave|yes|confirm/i]"
+
+logging:
+  level: INFO
+  file: logs/talking_agents.log

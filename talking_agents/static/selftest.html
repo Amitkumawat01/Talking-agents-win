@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Talking-Agents bridge self-test</title></head>
+<body>
+<h3>Talking-Agents bridge self-test</h3>
+<p id="status">starting…</p>
+<script>
+// Real WebRTC loopback inside one page: mic (our injected virtual mic) -> pc1 -> pc2.
+// The injected script captures pc2's remote audio track and streams it back to Python.
+(async () => {
+  const status = (t) => document.getElementById('status').textContent = t;
+  try {
+    const mic = await navigator.mediaDevices.getUserMedia({audio: true, video: true});
+    const pc1 = new RTCPeerConnection(), pc2 = new RTCPeerConnection();
+    pc1.onicecandidate = (e) => e.candidate && pc2.addIceCandidate(e.candidate);
+    pc2.onicecandidate = (e) => e.candidate && pc1.addIceCandidate(e.candidate);
+    mic.getTracks().forEach((t) => pc1.addTrack(t, mic));
+    await pc1.setLocalDescription(await pc1.createOffer());
+    await pc2.setRemoteDescription(pc1.localDescription);
+    await pc2.setLocalDescription(await pc2.createAnswer());
+    await pc1.setRemoteDescription(pc2.localDescription);
+    window.__selftest = {videoTracks: mic.getVideoTracks().length, audioTracks: mic.getAudioTracks().length};
+    status('loopback running; mic tracks: audio=' + mic.getAudioTracks().length + ' video=' + mic.getVideoTracks().length);
+  } catch (e) {
+    window.__selftest = {error: String(e)};
+    status('error: ' + e);
+  }
+})();
+</script>
+</body></html>

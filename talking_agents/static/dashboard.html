@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talking-Agents</title>
+<style>
+  :root { --bg:#f6f6f4; --card:#fff; --ink:#1d1d1f; --muted:#6e6e73; --line:#e3e3e0;
+          --ok:#1f8a4c; --warn:#b26a00; --bad:#c0362c; --accent:#3757d6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141416; --card:#1e1e21; --ink:#f2f2f2; --muted:#9a9aa0; --line:#2d2d31;
+            --ok:#4cc27c; --warn:#e0a03a; --bad:#ef6b5f; --accent:#7f97ff; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+         background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px;
+           padding:18px 24px; border-bottom:1px solid var(--line); }
+  h1 { font-size:18px; margin:0; }
+  main { max-width:980px; margin:0 auto; padding:20px 24px; display:grid; gap:16px;
+         grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .big { font-size:34px; font-variant-numeric: tabular-nums; font-weight:600; margin-top:4px; }
+  .row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--line); }
+  .row:last-child { border-bottom:0; }
+  .pill { font-size:13px; padding:1px 8px; border-radius:99px; border:1px solid currentColor; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); } .dim { color:var(--muted); }
+  button { font:inherit; padding:8px 16px; border-radius:8px; border:1px solid var(--line);
+           background:var(--card); color:var(--ink); cursor:pointer; }
+  button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  #speaker { font-size:22px; font-weight:600; margin-top:4px; }
+  #log { grid-column: 1 / -1; max-height:220px; overflow:auto; font-size:14px; }
+  #log div { padding:4px 0; border-bottom:1px solid var(--line); }
+  #controls { grid-column: 1 / -1; display:none; }
+  #controls .grid { display:grid; gap:10px 16px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top:10px; }
+  #controls label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+  #controls input[type=text], #controls input[type=number] { font:inherit; padding:7px 9px; border-radius:7px;
+     border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  #controls .wide { grid-column: 1 / -1; }
+  #controls .buttons { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
+  button.primary { background:var(--ok); color:#fff; border-color:var(--ok); }
+  button.danger { background:var(--bad); color:#fff; border-color:var(--bad); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  #ctlMsg { font-size:13px; }
+  .meter { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin-top:6px; }
+  .meter > div { height:100%; background:var(--accent); width:0; transition: width .2s; }
+</style></head>
+<body>
+<header>
+  <h1>Talking-Agents <span class="dim" id="phase">connecting…</span></h1>
+  <div><button id="mute">Unmute monitor</button></div>
+</header>
+<main>
+  <section class="card" id="controls">
+    <div class="label">Run controls</div>
+    <div class="grid">
+      <label class="wide">Zencastr room URL<input type="text" id="room" placeholder="https://zencastr.com/..."></label>
+      <label>Min session (minutes)<input type="number" id="minS" min="1" step="0.5"></label>
+      <label>Max session (minutes)<input type="number" id="maxS" min="1" step="0.5"></label>
+      <label>Total duration (minutes, 0 = until Stop)<input type="number" id="total" min="0" step="1"></label>
+      <label>Gap between recordings: min (seconds)<input type="number" id="gapMin" min="0" step="1"></label>
+      <label>Gap between recordings: max (seconds)<input type="number" id="gapMax" min="0" step="1"></label>
+      <label>Max sessions (0 = no cap)<input type="number" id="maxN" min="0" step="1"></label>
+      <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="rec"> Record in Zencastr</label>
+    </div>
+    <div class="buttons">
+      <button id="loginA">Login host (Profile A)</button>
+      <button id="loginB">Login guest (Profile B)</button>
+      <span style="flex:1"></span>
+      <button id="startBtn" class="primary">Start</button>
+      <button id="stopBtn" class="danger">Stop</button>
+    </div>
+    <div id="ctlMsg" class="dim" style="margin-top:8px"></div>
+  </section>
+  <section class="card">
+    <div class="label">Session time</div>
+    <div class="big" id="elapsed">00:00</div>
+    <div class="dim" id="minDur"></div>
+    <div class="dim" id="runTime"></div>
+  </section>
+  <section class="card">
+    <div class="label">Sessions completed</div>
+    <div class="big" id="sessions">0 / 0</div>
+    <div class="dim" id="recording"></div>
+  </section>
+  <section class="card">
+    <div class="label">Topic</div>
+    <div id="speaker" style="text-transform:capitalize"><span id="topic">—</span></div>
+    <div class="dim" id="personas" style="margin-top:4px"></div>
+    <div class="label" style="margin-top:12px">Active speaker</div>
+    <div id="active" style="font-size:18px;font-weight:600">—</div>
+    <div class="meter"><div id="silenceBar"></div></div>
+    <div class="dim" id="silence">silence 0.0 s · active</div>
+  </section>
+  <section class="card">
+    <div class="label">Connections</div>
+    <div id="conns"></div>
+  </section>
+  <section class="card">
+    <div class="label">Gemini API keys</div>
+    <div id="keys"></div>
+  </section>
+  <section class="card" id="log"><div class="label">Recent lines</div></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return (h ? h + ':' : '') + String(m).padStart(2,'0') + ':' + String(x).padStart(2,'0'); };
+const cls = (v) => /^(connected|in room|recording|ok)/i.test(v) ? 'ok' : /(backoff|connecting|joining|checking|new)/i.test(v) ? 'warn' : /(fail|error|lost|closed|crash|disconnected)/i.test(v) ? 'bad' : 'dim';
+let muted = true, serverState = null, base = 0, baseAt = 0;
+
+function render(s) {
+  serverState = s;
+  $('phase').textContent = '· ' + s.phase;
+  base = s.session_elapsed_s; baseAt = performance.now();
+  $('minDur').textContent = s.session_length_s ? 'planned ' + fmt(s.session_length_s) + ' this session'
+                                               : 'minimum ' + fmt(s.min_duration_s) + ' per session';
+  $('runTime').textContent = 'run ' + fmt(s.run_elapsed_s || 0) + (s.total_duration_s ? ' / ' + fmt(s.total_duration_s) : '')
+                             + (s.gap_left_s ? ' · next session in ' + fmt(s.gap_left_s) : '');
+  $('personas').textContent = (s.personas || []).map(p => p.name + (p.role ? ' (' + p.role + ')' : '')).join(' & ');
+  $('keys').innerHTML = (s.keys || []).map(k =>
+    `<div class="row"><span>key ${k.label} · ${k.sessions} sessions</span><span class="pill ${k.status === 'available' ? 'ok' : 'warn'}">${k.status}</span></div>`).join('')
+    || '<span class="dim">no keys</span>';
+  if (s.controls) renderControls(s.controls);
+  $('sessions').textContent = s.sessions_completed + ' / ' + (s.total_duration_s ? '~' : '') + s.target_sessions;
+  $('recording').innerHTML = s.recording ? '<span class="ok">● Zencastr recording</span>' : 'not recording';
+  $('topic').textContent = s.topic || '—';
+  $('active').textContent = s.active_speaker || 'nobody';
+  const step = s.silence_step_s || 8;
+  $('silenceBar').style.width = Math.min(100, s.silence_s / (3*step) * 100) + '%';
+  $('silence').textContent = 'silence ' + s.silence_s.toFixed(1) + ' s · ' + s.silence_state.replaceAll('_', ' ');
+  $('conns').innerHTML = s.connections.map(c =>
+    `<div class="row"><span>${c.label}</span><span class="pill ${cls(c.status)}">${c.status}</span></div>`).join('');
+  $('log').innerHTML = '<div class="label">Recent lines</div>' +
+    s.transcript.slice().reverse().map(t => `<div><b>${t.who}:</b> ${t.text.replace(/</g,'&lt;')}</div>`).join('');
+  if (s.muted !== muted) setMuted(s.muted, false);
+}
+setInterval(() => { if (serverState && serverState.session_running)
+  $('elapsed').textContent = fmt(base + (performance.now() - baseAt)/1000);
+  else if (serverState) $('elapsed').textContent = fmt(serverState.session_elapsed_s); }, 250);
+
+function connectState() {
+  const ws = new WebSocket(`ws://${location.host}/ws/state`);
+  ws.onmessage = (e) => render(JSON.parse(e.data));
+  ws.onclose = () => { $('phase').textContent = '· dashboard disconnected'; setTimeout(connectState, 1500); };
+}
+connectState();
+
+// ---- live audio monitor (24 kHz int16 frames, 1-byte agent tag) ----
+let actx = null, audioWs = null; const next = {A: 0, B: 0};
+function startAudio() {
+  if (!actx) actx = new AudioContext();
+  actx.resume();
+  if (audioWs) return;
+  audioWs = new WebSocket(`ws://${location.host}/ws/audio`);
+  audioWs.binaryType = 'arraybuffer';
+  audioWs.onmessage = (e) => {
+    if (muted) return;
+    const tag = String.fromCharCode(new Uint8Array(e.data, 0, 1)[0]);
+    const pcm = new Int16Array(e.data.slice(1));
+    const buf = actx.createBuffer(1, pcm.length, 24000), ch = buf.getChannelData(0);
+    for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+    const src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination);
+    const t = Math.max(actx.currentTime + 0.08, next[tag] || 0);
+    src.start(t); next[tag] = t + buf.duration;
+  };
+  audioWs.onclose = () => { audioWs = null; if (!muted) setTimeout(startAudio, 1500); };
+}
+function setMuted(m, tellServer = true) {
+  muted = m;
+  $('mute').textContent = m ? 'Unmute monitor' : 'Mute monitor';
+  $('mute').classList.toggle('on', !m);
+  if (!m) startAudio(); else { next.A = next.B = 0; if (actx) actx.suspend(); }
+  if (tellServer) fetch('/api/mute', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                      body: JSON.stringify({muted: m})});
+}
+$('mute').onclick = () => setMuted(!muted);
+
+// ---- run controls (UI mode only) ----
+let ctlInit = false;
+function renderControls(c) {
+  $('controls').style.display = 'block';
+  const st = c.settings;
+  if (!ctlInit) {               // fill the form once; afterwards the user's edits win
+    ctlInit = true;
+    $('room').value = st.room_url || '';
+    $('minS').value = +(st.min_session_s / 60).toFixed(2);
+    $('maxS').value = +(st.max_session_s / 60).toFixed(2);
+    $('total').value = +(st.total_duration_s / 60).toFixed(2);
+    $('gapMin').value = st.gap_min_s; $('gapMax').value = st.gap_max_s;
+    $('maxN').value = st.max_sessions; $('rec').checked = !!st.record;
+  }
+  const busy = c.running;
+  for (const id of ['room','minS','maxS','total','gapMin','gapMax','maxN','rec','startBtn','loginA','loginB'])
+    $(id).disabled = busy;
+  $('stopBtn').disabled = !busy || c.stopping;
+  $('stopBtn').textContent = c.stopping ? 'Stopping…' : 'Stop';
+  $('loginA').classList.toggle('on', c.login_open.includes('agent_a'));
+  $('loginB').classList.toggle('on', c.login_open.includes('agent_b'));
+  if (c.last_error) msg(c.last_error, 'bad');
+}
+function msg(t, cls = 'dim') { $('ctlMsg').className = cls; $('ctlMsg').textContent = t; }
+async function post(url, body) {
+  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+$('startBtn').onclick = async () => {
+  const body = {room_url: $('room').value.trim(), min_session_s: $('minS').value * 60, max_session_s: $('maxS').value * 60,
+                total_duration_s: $('total').value * 60, gap_min_s: +$('gapMin').value, gap_max_s: +$('gapMax').value,
+                max_sessions: +$('maxN').value, record: $('rec').checked};
+  try { await post('/api/control/start', body); msg('Starting… Chrome will open and join the room.', 'ok'); }
+  catch (e) { msg(e.message, 'bad'); }
+};
+$('stopBtn').onclick = async () => {
+  if (!confirm('Stop the run?\n\nThe conversation ends, Zencastr recording is stopped and uploaded, then both profiles leave and Chrome closes.')) return;
+  try { await post('/api/control/stop'); msg('Stopping gracefully: stop recording → wait for upload → leave → close.', 'warn'); }
+  catch (e) { msg(e.message, 'bad'); }
+};
+for (const [id, agent] of [['loginA', 'agent_a'], ['loginB', 'agent_b']])
+  $(id).onclick = async () => {
+    try { await post('/api/control/login/' + agent); msg('Log in to Zencastr in the Chrome window, then close it (or just press Start).'); }
+    catch (e) { msg(e.message, 'bad'); }
+  };
+// Browsers block audio until the page is clicked once.
+document.addEventListener('click', () => { if (actx && !muted) actx.resume(); });
+setInterval(() => { if (actx && !muted && actx.state === 'suspended')
+  $('phase').textContent = '· click anywhere to start audio'; }, 1000);
+</script>
+</body></html>
