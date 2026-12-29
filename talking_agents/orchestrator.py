@@ -381,6 +381,7 @@ class Orchestrator:
         self.agents["agent_a"].send_text(personas.kickoff(self.names["agent_b"], self.topic))
 
         ended_by_limit = False
+        next_switch_s = 15 * 60
         try:
             while time.monotonic() - self.session_started < length_s:
                 if await self._wait(0.25):
@@ -391,6 +392,13 @@ class Orchestrator:
                               "the next session uses another key", ", ".join(self.names[a] for a in self._limited))
                     break
                 self._tick()
+                elapsed = time.monotonic() - self.session_started
+                if elapsed >= next_switch_s and length_s - elapsed > 60:
+                    next_switch_s += 15 * 60
+                    self.topic = personas.pick_topic(self.topics, exclude=self.topic)
+                    log.info("15 min passed -> new topic: %s", self.topic)
+                    self.agents[self._next_target()].send_text(personas.switch_topic(self.topic), turn_complete=False)
+                    
             if not ended_by_limit and not self.stop_event.is_set():
                 # Wrap up: ask the agent who did NOT speak last to say goodbye, then let it finish.
                 self.phase = f"session {number}: wrapping up"

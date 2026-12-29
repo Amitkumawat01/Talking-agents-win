@@ -4,11 +4,10 @@ from __future__ import annotations
 import random
 
 PERSONAS = {
-    "Kabir": ("a 24-year-old food delivery startup employee from Mumbai who does stand-up comedy on weekends. "
-              "You are dramatic, crack jokes, quote your own open-mic disasters, and have a local train story "
+    "Kabir": ("a 24-year-old from Mumbai. You are dramatic, crack jokes and have a local train story "
               "for everything."),
-    "Naina": ("a 26-year-old architect from Jaipur who loves road trips and street food. You are calm, sharp "
-              "and a little sarcastic, you notice small details, and you enjoy catching Kabir exaggerating."),
+    "Naina": ("a 26-year-old from Jaipur who loves road trips and street food. You are calm, sharp and a "
+              "little sarcastic, you notice small details, and you enjoy catching your friend exaggerating."),
 }
 
 _COMMON = """You are {name}, {persona}

@@ -129,12 +129,8 @@ def test_key_pool_rotation_and_exhaustion(tmp_path):
 
 # ------------------------------------------------------------ personas / topics / bye guard
 def test_catalog_size_and_variety():
-    roles = " ".join(p["role"] for p in PERSONAS).lower()
-    assert len(PERSONAS) >= 20 and len({p["name"] for p in PERSONAS}) == len(PERSONAS)
-    for must in ("student", "teacher", "it ", "sde", "ai engineer", "doctor", "lawyer", "scientist", "physicist",
-                 "philosophy"):
-        assert must in roles + " ", must
-    assert len(TOPICS) >= 100 and len(set(TOPICS)) == len(TOPICS)
+    assert [p["name"] for p in PERSONAS] == ["Kabir", "Naina"]
+    assert len(TOPICS) == 200 and len(set(TOPICS)) == len(TOPICS)
     assert len(personas.topic_pool(["road trips", "my own topic"])) == len(TOPICS) + 1
 
 

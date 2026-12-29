@@ -15,7 +15,7 @@ session:
   presence_name_fallback_s: 60  # if participant names aren't found on screen, trust WebRTC after this long
   wrap_up_s: 20                 # after the session length: let agents say goodbye for up to this long
   record: true                  # use Zencastr's built-in Record / Stop buttons
-  random_personas: true         # pick 2 random personas from the built-in catalog every session
+  random_personas: false         # pick 2 random personas from the built-in catalog every session
   use_builtin_topics: true      # add the ~120 built-in topics to the list below
   topics: [street food disasters, road trips, Bollywood vs South films, weird bosses, AI taking over jobs, monsoon memories, dating apps, shaadi drama]
   voices:                       # gender-matched Gemini voices for random personas
