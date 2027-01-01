@@ -245,7 +245,11 @@ def test_controller_start_stop_settings(tmp_path, monkeypatch):
                                                     "max_session_s": 60})
         assert r.status_code == 400 and "maximum session" in r.json()["error"]
         body = {"room_url": "https://zencastr.com/z/abc", "min_session_s": 300, "max_session_s": 600,
-                "total_duration_s": 3600, "gap_min_s": 10, "gap_max_s": 40, "max_sessions": 0, "record": True}
+                    "total_duration_s": 3600, "gap_min_s": 10, "gap_max_s": 40, "max_sessions": 0, "record": True,
+                    "agent_a": {"name": "Aarav", "gender": "Male", "voice": "Charon", "tone": "Warm",
+                                "description": "a warm software engineer who tells practical stories."},
+                    "agent_b": {"name": "Meera", "gender": "Female", "voice": "Kore", "tone": "Funny",
+                                "description": "a funny teacher who makes every topic relatable."}}
         assert client.post("/api/control/start", json=body).json() == {"ok": True}
         for _ in range(50):
             if client.get("/api/state").json()["controls"]["running"]:
@@ -254,6 +258,13 @@ def test_controller_start_stop_settings(tmp_path, monkeypatch):
         run_cfg = FakeOrch.instances[-1].cfg
         assert run_cfg["room_url"] == "https://zencastr.com/z/abc"
         assert (run_cfg["session"]["min_session_s"], run_cfg["session"]["total_duration_s"]) == (300, 3600)
+        assert run_cfg["session"]["random_personas"] is False
+        assert run_cfg["agents"]["agent_a"]["name"] == "Aarav"
+        assert run_cfg["agents"]["agent_a"]["gender"] == "Male"
+        assert run_cfg["agents"]["agent_a"]["voice"] == "Charon"
+        assert run_cfg["agents"]["agent_b"]["name"] == "Meera"
+        assert run_cfg["agents"]["agent_b"]["gender"] == "Female"
+        assert "teacher" in run_cfg["agents"]["agent_b"]["description"]
         assert client.post("/api/control/start", json=body).status_code == 400      # already running
         assert client.post("/api/control/login/agent_a").status_code == 400         # profile busy
         assert client.post("/api/control/stop").json() == {"ok": True}

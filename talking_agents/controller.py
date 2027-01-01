@@ -15,6 +15,27 @@ from .planner import Plan, parse_duration
 log = logging.getLogger("controller")
 SETTINGS_FILE = ROOT / "ui_settings.json"
 _FIELDS = ("min_session_s", "max_session_s", "total_duration_s", "gap_min_s", "gap_max_s", "max_sessions")
+_PERSONAS = {
+    "agent_a": {
+        "name": "Kabir",
+        "gender": "Male",
+        "voice": "Puck",
+        "tone": "Dramatic",
+        "description": "a 24-year-old from Mumbai. You are dramatic, crack jokes and have a local train story for everything.",
+    },
+    "agent_b": {
+        "name": "Naina",
+        "gender": "Female",
+        "voice": "Aoede",
+        "tone": "Calm",
+        "description": "a 26-year-old from Jaipur who loves road trips and street food. You are calm, sharp and a little sarcastic, you notice small details, and you enjoy catching your friend exaggerating.",
+    },
+}
+_VOICE_OPTIONS = ("Puck", "Charon", "Fenrir", "Orus", "Aoede", "Kore", "Leda", "Zephyr")
+_MALE_VOICE_OPTIONS = ("Puck", "Charon", "Fenrir", "Orus")
+_FEMALE_VOICE_OPTIONS = ("Aoede", "Kore", "Leda", "Zephyr")
+_GENDER_OPTIONS = ("Male", "Female", "Non-binary")
+_TONE_OPTIONS = ("Dramatic", "Calm", "Friendly", "Funny", "Sarcastic", "Professional", "Warm", "Energetic")
 
 
 class Controller:
@@ -38,10 +59,22 @@ class Controller:
         out = {"room_url": self.base_cfg.get("room_url", ""), "record": bool(s.get("record", True))}
         for f in _FIELDS:
             out[f] = parse_duration(s.get(f, 0)) if f != "max_sessions" else int(s.get(f, 0) or 0)
+        for agent in ("agent_a", "agent_b"):
+            configured = self.base_cfg["agents"][agent]
+            out[agent] = {
+                "name": str(configured.get("name", _PERSONAS[agent]["name"])).strip(),
+                "gender": str(configured.get("gender", _PERSONAS[agent]["gender"])).strip(),
+                "voice": str(configured.get("voice", _PERSONAS[agent]["voice"])).strip(),
+                "tone": str(configured.get("tone", _PERSONAS[agent]["tone"])).strip(),
+                "description": str(configured.get("description", _PERSONAS[agent]["description"])).strip(),
+            }
         if self.settings_file.exists():
             try:
                 saved = json.loads(self.settings_file.read_text(encoding="utf-8"))
                 out.update({k: v for k, v in saved.items() if k in out})
+                for agent in ("agent_a", "agent_b"):
+                    if isinstance(saved.get(agent), dict):
+                        out[agent].update(saved[agent])
             except Exception:
                 pass
         return out
@@ -63,6 +96,29 @@ class Controller:
         for f in _FIELDS:
             if f in body and body[f] not in (None, ""):
                 new[f] = int(body[f]) if f == "max_sessions" else parse_duration(body[f])
+        for agent in ("agent_a", "agent_b"):
+            if isinstance(body.get(agent), dict):
+                persona = dict(body[agent])
+                name = str(persona.get("name", "")).strip()
+                description = str(persona.get("description", "")).strip()
+                gender = str(persona.get("gender", "")).strip()
+                voice = str(persona.get("voice", "")).strip()
+                tone = str(persona.get("tone", "")).strip()
+                if not name:
+                    raise ValueError(f"Enter a name for {agent.replace('_', ' ').title()}")
+                if not description:
+                    raise ValueError(f"Enter a description for {agent.replace('_', ' ').title()}")
+                if gender not in _GENDER_OPTIONS:
+                    raise ValueError(f"Choose a valid gender for {agent.replace('_', ' ').title()}")
+                if voice not in _VOICE_OPTIONS:
+                    raise ValueError(f"Choose a valid voice tone for {agent.replace('_', ' ').title()}")
+                if gender == "Male" and voice not in _MALE_VOICE_OPTIONS:
+                    raise ValueError(f"Choose a masculine voice tone for {agent.replace('_', ' ').title()}")
+                if gender == "Female" and voice not in _FEMALE_VOICE_OPTIONS:
+                    raise ValueError(f"Choose a feminine voice tone for {agent.replace('_', ' ').title()}")
+                if tone not in _TONE_OPTIONS:
+                    raise ValueError(f"Choose a valid speaking tone for {agent.replace('_', ' ').title()}")
+                new[agent] = {"name": name, "gender": gender, "voice": voice, "tone": tone, "description": description}
         if not new["room_url"].startswith(("http://", "https://")):
             raise ValueError("Enter the Zencastr room URL (https://...)")
         if not (self.base_cfg.get("api_keys") or any(self.base_cfg["secrets"].values())):
@@ -115,6 +171,15 @@ class Controller:
         cfg = copy.deepcopy(self.base_cfg)
         cfg["room_url"] = self.settings["room_url"]
         cfg["session"].update({f: self.settings[f] for f in _FIELDS})
+        cfg["session"]["random_personas"] = False
+        for agent in ("agent_a", "agent_b"):
+            cfg["agents"][agent].update({
+                "name": self.settings[agent]["name"],
+                "gender": self.settings[agent]["gender"],
+                "voice": self.settings[agent]["voice"],
+                "tone": self.settings[agent]["tone"],
+                "description": self.settings[agent]["description"],
+            })
         from .orchestrator import Orchestrator   # imported lazily: keeps UI start-up light
         self.last_error = ""
         self._last_snapshot = None

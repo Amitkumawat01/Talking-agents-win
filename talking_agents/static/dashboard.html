@@ -34,7 +34,17 @@
   #controls label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
   #controls input[type=text], #controls input[type=number] { font:inherit; padding:7px 9px; border-radius:7px;
      border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  #controls input[type=text], #controls input[type=number], #controls select, #controls textarea { width:100%; }
+  #controls select, #controls textarea { font:inherit; padding:7px 9px; border-radius:7px;
+     border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  #controls textarea { min-height:82px; resize:vertical; }
   #controls .wide { grid-column: 1 / -1; }
+  .persona-grid { grid-column:1/-1; display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); }
+  .persona-card { border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .persona-card .label { margin-bottom:8px; }
+  .persona-card label { margin-top:8px; }
+  .persona-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px; }
+  .persona-fields .wide-field { grid-column:1/-1; }
   #controls .buttons { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
   button.primary { background:var(--ok); color:#fff; border-color:var(--ok); }
   button.danger { background:var(--bad); color:#fff; border-color:var(--bad); }
@@ -60,6 +70,52 @@
       <label>Gap between recordings: max (seconds)<input type="number" id="gapMax" min="0" step="1"></label>
       <label>Max sessions (0 = no cap)<input type="number" id="maxN" min="0" step="1"></label>
       <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="rec"> Record in Zencastr</label>
+      <div class="persona-grid">
+        <div class="persona-card">
+          <div class="label">Persona A</div>
+          <div class="persona-fields">
+            <label>Name<input type="text" id="nameA" maxlength="80"></label>
+            <label>Gender
+              <select id="genderA"><option>Male</option><option>Female</option><option>Non-binary</option></select>
+            </label>
+            <label>Voice tone
+              <select id="voiceA">
+                <option>Puck</option><option>Charon</option><option>Fenrir</option><option>Orus</option>
+                <option>Aoede</option><option>Kore</option><option>Leda</option><option>Zephyr</option>
+              </select>
+            </label>
+            <label>Speaking tone
+              <select id="toneA">
+                <option>Dramatic</option><option>Calm</option><option>Friendly</option><option>Funny</option>
+                <option>Sarcastic</option><option>Professional</option><option>Warm</option><option>Energetic</option>
+              </select>
+            </label>
+            <label class="wide-field">Description<textarea id="descA" maxlength="1000"></textarea></label>
+          </div>
+        </div>
+        <div class="persona-card">
+          <div class="label">Persona B</div>
+          <div class="persona-fields">
+            <label>Name<input type="text" id="nameB" maxlength="80"></label>
+            <label>Gender
+              <select id="genderB"><option>Male</option><option>Female</option><option>Non-binary</option></select>
+            </label>
+            <label>Voice tone
+              <select id="voiceB">
+                <option>Puck</option><option>Charon</option><option>Fenrir</option><option>Orus</option>
+                <option>Aoede</option><option>Kore</option><option>Leda</option><option>Zephyr</option>
+              </select>
+            </label>
+            <label>Speaking tone
+              <select id="toneB">
+                <option>Dramatic</option><option>Calm</option><option>Friendly</option><option>Funny</option>
+                <option>Sarcastic</option><option>Professional</option><option>Warm</option><option>Energetic</option>
+              </select>
+            </label>
+            <label class="wide-field">Description<textarea id="descB" maxlength="1000"></textarea></label>
+          </div>
+        </div>
+      </div>
     </div>
     <div class="buttons">
       <button id="loginA">Login host (Profile A)</button>
@@ -176,6 +232,20 @@ $('mute').onclick = () => setMuted(!muted);
 
 // ---- run controls (UI mode only) ----
 let ctlInit = false;
+const maleVoices = ['Puck', 'Charon', 'Fenrir', 'Orus'];
+const femaleVoices = ['Aoede', 'Kore', 'Leda', 'Zephyr'];
+const allVoices = maleVoices.concat(femaleVoices);
+function filterVoiceOptions(suffix) {
+  const gender = $('gender' + suffix).value;
+  const allowed = gender === 'Male' ? maleVoices : gender === 'Female' ? femaleVoices : allVoices;
+  const select = $('voice' + suffix);
+  const current = select.value;
+  select.innerHTML = allowed.map(voice => `<option>${voice}</option>`).join('');
+  select.value = allowed.includes(current) ? current : allowed[0];
+}
+for (const suffix of ['A', 'B']) {
+  $('gender' + suffix).onchange = () => filterVoiceOptions(suffix);
+}
 function renderControls(c) {
   $('controls').style.display = 'block';
   const st = c.settings;
@@ -187,9 +257,20 @@ function renderControls(c) {
     $('total').value = +(st.total_duration_s / 60).toFixed(2);
     $('gapMin').value = st.gap_min_s; $('gapMax').value = st.gap_max_s;
     $('maxN').value = st.max_sessions; $('rec').checked = !!st.record;
+    for (const [suffix, agent] of [['A','agent_a'], ['B','agent_b']]) {
+      const p = st[agent] || {};
+      $('name' + suffix).value = p.name || '';
+      $('gender' + suffix).value = p.gender || (suffix === 'A' ? 'Male' : 'Female');
+      $('voice' + suffix).value = p.voice || (suffix === 'A' ? 'Puck' : 'Aoede');
+      $('tone' + suffix).value = p.tone || (suffix === 'A' ? 'Dramatic' : 'Calm');
+      $('desc' + suffix).value = p.description || '';
+      filterVoiceOptions(suffix);
+    }
   }
   const busy = c.running;
-  for (const id of ['room','minS','maxS','total','gapMin','gapMax','maxN','rec','startBtn','loginA','loginB'])
+  for (const id of ['room','minS','maxS','total','gapMin','gapMax','maxN','rec',
+                    'nameA','genderA','voiceA','toneA','descA','nameB','genderB','voiceB','toneB','descB',
+                    'startBtn','loginA','loginB'])
     $(id).disabled = busy;
   $('stopBtn').disabled = !busy || c.stopping;
   $('stopBtn').textContent = c.stopping ? 'Stopping…' : 'Stop';
@@ -207,7 +288,11 @@ async function post(url, body) {
 $('startBtn').onclick = async () => {
   const body = {room_url: $('room').value.trim(), min_session_s: $('minS').value * 60, max_session_s: $('maxS').value * 60,
                 total_duration_s: $('total').value * 60, gap_min_s: +$('gapMin').value, gap_max_s: +$('gapMax').value,
-                max_sessions: +$('maxN').value, record: $('rec').checked};
+                max_sessions: +$('maxN').value, record: $('rec').checked,
+                agent_a: {name: $('nameA').value.trim(), gender: $('genderA').value, voice: $('voiceA').value, tone: $('toneA').value,
+                          description: $('descA').value.trim()},
+                agent_b: {name: $('nameB').value.trim(), gender: $('genderB').value, voice: $('voiceB').value, tone: $('toneB').value,
+                          description: $('descB').value.trim()}};
   try { await post('/api/control/start', body); msg('Starting… Chrome will open and join the room.', 'ok'); }
   catch (e) { msg(e.message, 'bad'); }
 };

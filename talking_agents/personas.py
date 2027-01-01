@@ -94,7 +94,11 @@ def pick_pair(rng: random.Random | None = None, voices: dict | None = None,
 def session_prompt(me: dict, friend: dict, topic: str, relationship: str, minutes: float) -> str:
     """Full system prompt for one session (same rules as system_prompt, plus session context)."""
     base = _COMMON.format(name=me["name"], persona=me["desc"], friend=friend["name"], topic=topic)
-    return base + (
+    tone = me.get("tone", "")
+    tone_note = f"\nSpeaking tone: {tone}." if tone else ""
+    gender = me.get("gender", "")
+    gender_note = f"\nGender: {gender}." if gender else ""
+    return base + tone_note + gender_note + (
         (f"\n\nAbout {friend['name']}: {friend['role']}." if friend.get("role") else "\n")
         + f" You two are {relationship}."
         f"\nThis call is planned to last about {max(1, round(minutes))} minutes and has just started, so there "

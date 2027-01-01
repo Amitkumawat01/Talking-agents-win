@@ -265,7 +265,11 @@ class Orchestrator:
             pa, pb, rel = personas.pick_pair(voices=s.get("voices"))
         else:
             pa, pb = ({"name": self.cfg["agents"][a]["name"], "voice": self.cfg["agents"][a]["voice"], "role": "",
-                       "desc": personas.PERSONAS.get(self.cfg["agents"][a]["name"], "a friendly person.")}
+                       "tone": self.cfg["agents"][a].get("tone", ""),
+                       "gender": self.cfg["agents"][a].get("gender", ""),
+                       "desc": self.cfg["agents"][a].get("description",
+                                                         personas.PERSONAS.get(self.cfg["agents"][a]["name"],
+                                                                               "a friendly person."))}
                       for a in AGENTS)
             rel = "close friends"
         for a, me, friend in (("agent_a", pa, pb), ("agent_b", pb, pa)):
